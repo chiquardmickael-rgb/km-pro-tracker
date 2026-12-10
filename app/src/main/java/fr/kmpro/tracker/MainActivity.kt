@@ -1,23 +1,33 @@
 package fr.kmpro.tracker
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.mutableStateOf
+import fr.kmpro.tracker.ui.AppRoot
 
 class MainActivity : ComponentActivity() {
+    private val openGps = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            Box(Modifier.fillMaxSize().background(Color(0xFF05070F)), contentAlignment = Alignment.Center) {
-                Text("KM Pro Tracker", color = Color(0xFF00E5FF))
-            }
-        }
+        enableEdgeToEdge()
+        handle(intent)
+        setContent { AppRoot(openGps) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(i: Intent?) {
+        if (i?.action == ACTION_OPEN_GPS) openGps.value = true
+    }
+
+    companion object {
+        const val ACTION_OPEN_GPS = "fr.kmpro.tracker.OPEN_GPS"
     }
 }
