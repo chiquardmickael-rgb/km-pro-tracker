@@ -1,0 +1,90 @@
+name: Build APK
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Préparation de la clé de signature
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/signing.jks"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
+            echo "SIGNING_STORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "SIGNING_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "SIGNING_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "Signature avec la clé fournie par les secrets du dépôt."
+          else
+            echo "::warning::Secrets de signature absents : clé temporaire générée. Les mises à jour de l'APK nécessiteront une désinstallation."
+            keytool -genkeypair -v -keystore "$KS" -storepass fallbackpass -keypass fallbackpass \
+              -alias fallback -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=KmProTracker, O=Fallback, C=FR"
+            echo "SIGNING_STORE_PASSWORD=fallbackpass" >> "$GITHUB_ENV"
+            echo "SIGNING_KEY_ALIAS=fallback" >> "$GITHUB_ENV"
+            echo "SIGNING_KEY_PASSWORD=fallbackpass" >> "$GITHUB_ENV"
+          fi
+          echo "SIGNING_STORE_FILE=$KS" >> "$GITHUB_ENV"
+
+      - name: Tests unitaires
+        run: ./gradlew --no-daemon --stacktrace testReleaseUnitTest
+
+      - name: Compilation de l'APK
+        run: ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Version et renommage
+        id: ver
+        run: |
+          VERSION=$(grep -E '^val appVersionName' app/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/KmProTracker-v$VERSION.apk"
+          ls -la dist
+
+      - name: Artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KmProTracker-v${{ steps.ver.outputs.version }}
+          path: dist/*.apk
+
+      - name: Release GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: KM Pro Tracker v${{ steps.ver.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: dist/KmProTracker-v${{ steps.ver.outputs.version }}.apk
+          body: |
+            APK Android de KM Pro Tracker v${{ steps.ver.outputs.version }}.
+            Téléchargez **KmProTracker-v${{ steps.ver.outputs.version }}.apk** ci-dessous depuis votre téléphone, puis ouvrez-le pour l'installer.
+            Notes de version : voir CHANGELOG.md.
