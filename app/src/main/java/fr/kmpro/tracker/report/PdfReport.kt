@@ -56,8 +56,8 @@ class PdfReport(private val data: ReportData, private val files: FileStore) {
     private val pCell = paint(7.5f)
     private val pCellBold = paint(7.5f, true)
 
-    private fun newPage() { pages += mutableListOf(); y = margin }
-    private fun op(block: (Canvas) -> Unit) { pages.last() += block }
+    private fun newPage() { pages.add(mutableListOf()); y = margin }
+    private fun op(block: (Canvas) -> Unit) { pages.last().add(block) }
     private fun ensure(h: Float) { if (y + h > bottomLimit) newPage() }
 
     private fun wrap(text: String, p: Paint, width: Float): List<String> {

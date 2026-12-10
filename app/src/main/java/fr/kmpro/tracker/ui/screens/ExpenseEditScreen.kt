@@ -164,9 +164,10 @@ fun ExpenseEditScreen(vm: MainViewModel, expenseId: Long, isNew: Boolean, onBack
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (settings.lockSent && (e.status == TripStatus.SENT || e.status == TripStatus.REIMBURSED)) item {
-                WarningBox(if (locked) "Frais verrouillé (envoyé à la comptabilité). Touchez ici pour déverrouiller." else "Frais déverrouillé.", color = neon.violet,
-                    modifier = Modifier.then(Modifier.fillMaxWidth()))
-                Row { fr.kmpro.tracker.ui.components.GhostButton(if (locked) "Déverrouiller" else "Reverrouiller", { unlocked = !unlocked }, color = neon.violet) }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    WarningBox(if (locked) "Frais verrouillé (déjà envoyé à la comptabilité)." else "Frais déverrouillé : modifications autorisées.", color = neon.violet)
+                    fr.kmpro.tracker.ui.components.GhostButton(if (locked) "Déverrouiller" else "Reverrouiller", { unlocked = !unlocked }, color = neon.violet)
+                }
             }
             warnings.forEach { w -> item { WarningBox(w) } }
             item {
