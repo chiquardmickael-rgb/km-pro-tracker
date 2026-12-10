@@ -7,8 +7,8 @@ plugins {
 }
 
 // Version de l'application : à incrémenter à chaque release (voir CHANGELOG.md)
-val appVersionCode = 2
-val appVersionName = "0.2.0"
+val appVersionCode = 10
+val appVersionName = "1.0.0"
 
 android {
     namespace = "fr.kmpro.tracker"
